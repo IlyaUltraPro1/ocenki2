@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#3498db">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Оценки">
+    <link rel="manifest" href="manifest.json">
+    <title>Калькулятор оценок</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: #f4f7f6;
+            color: #333;
+            margin: 0;
+            padding: 12px 10px 40px;
+        }
+        .app-header {
+            text-align: center;
+            margin-bottom: 14px;
+        }
+        .app-header h2 {
+            margin: 0 0 6px;
+            color: #2c3e50;
+            font-size: 1.35em;
+        }
+        .hint {
+            margin: 0;
+            font-size: 0.85em;
+            color: #7f8c8d;
+        }
+        .overall-bar {
+            position: sticky;
+            top: 8px;
+            z-index: 10;
+            background: #2c3e50;
+            color: #fff;
+            padding: 12px 16px;
+            border-radius: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            font-weight: 600;
+        }
+        .overall-value {
+            font-size: 1.3em;
+            color: #2ecc71;
+        }
+        .card-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .subject-card {
+            background: #fff;
+            border-radius: 10px;
+            padding: 12px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+        }
+        .subject-title {
+            width: 100%;
+            border: none;
+            border-bottom: 1px solid #eee;
+            padding: 4px 0 8px;
+            margin-bottom: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            color: #2c3e50;
+            background: transparent;
+            outline: none;
+        }
+        .grades-input-wrapper {
+            position: relative;
+            width: 100%;
+            margin-bottom: 10px;
+        }
+        .grades-backdrop {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            padding: 10px;
+            font-size: 16px;
+            font-family: inherit;
+            line-height: normal;
+            white-space: pre;
+            overflow: hidden;
+            pointer-events: none;
+            color: #333;
+            border: 1px solid transparent;
+            border-radius: 8px;
+        }
+        .grades-input-wrapper input[type="text"] {
+            width: 100%;
+            position: relative;
+            padding: 10px;
+            font-size: 16px;
+            font-family: inherit;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            background: transparent;
+            color: transparent;
+            caret-color: #333;
+            outline: none;
+        }
+        .grades-input-wrapper input[type="text"]:focus {
+            border-color: #3498db;
+        }
+        .grades-input-wrapper input[type="text"]::placeholder {
+            color: #999;
+        }
+        .grades-input-wrapper input[type="text"].has-error {
+            border-color: #e74c3c;
+        }
+        .invalid-grade {
+            color: #e74c3c;
+            background: #fdecea;
+            border-radius: 3px;
+            font-weight: bold;
+        }
+        .stats-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.92em;
+        }
+        .stat-box {
+            display: flex;
+            flex-direction: column;
+        }
+        .stat-label {
+            font-size: 0.78em;
+            color: #7f8c8d;
+        }
+        .average-val {
+            font-weight: 600;
+            color: #555;
+            font-size: 1.05em;
+        }
+        .rounded-val {
+            font-weight: bold;
+            font-size: 1.2em;
+            color: #2c3e50;
+            padding: 2px 10px;
+            border-radius: 6px;
+            text-align: center;
+        }
+        .rounded-val.few-grades {
+            color: #7e22ce;
+            background-color: #f3e8ff;
+        }
+        .needed-val {
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 1px dashed #e6e6e6;
+            font-size: 0.9em;
+            color: #2980b9;
+            font-weight: 500;
+        }
+        .needed-val.error-text {
+            color: #e74c3c;
+        }
+        .actions {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 16px;
+        }
+        .btn {
+            width: 100%;
+            border: none;
+            padding: 13px;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 600;
+            color: #fff;
+            cursor: pointer;
+        }
+        .btn-add { background-color: #2ecc71; }
+        .btn-clear { background-color: #e74c3c; }
+    </style>
+</head>
+<body>
+
+    <div class="app-header">
+        <h2>Мои оценки</h2>
+        <p class="hint">Вводите от 1 до 10 через пробел. Фиолетовая — меньше 3 оценок.</p>
+    </div>
+
+    <div class="overall-bar">
+        <span>Средний балл (по целым):</span>
+        <span class="overall-value" id="overallAverage">—</span>
+    </div>
+
+    <div class="card-list" id="cardList"></div>
+
+    <div class="actions">
+        <button class="btn btn-add" onclick="addCard()">+ Добавить предмет</button>
+        <button class="btn btn-clear" onclick="clearAllGrades()">Очистить все оценки</button>
+    </div>
+
+<script>
+    const STORAGE_KEY = "school_grades_pwa_v1";
+    const defaultSubjects = [
+        "Белорусский язык", "Белорусская литература", "Русский язык",
+        "Русская литература", "Иностранный язык", "Математика",
+        "Информатика", "История Беларуси", "Обществоведение",
+        "География", "Биология", "Физика", "Астрономия",
+        "Химия", "Физкультура", "ДиМП"
+    ];
+
+    const cardList = document.getElementById("cardList");
+    const overallAverageEl = document.getElementById("overallAverage");
+
+    function escapeHtml(str) {
+        return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function gradesNeeded(sum, count, threshold, gradeValue) {
+        if (gradeValue <= threshold) return null;
+        const numerator = threshold * count - sum;
+        if (numerator <= 0) return 0;
+        return Math.ceil((numerator / (gradeValue - threshold)) - 1e-9);
+    }
+
+    function saveData() {
+        const data = [];
+        document.querySelectorAll(".subject-card").forEach(card => {
+            data.push({
+                name: card.querySelector(".subject-title").value,
+                grades: card.querySelector(".grades-input").value
+            });
+        });
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
+
+    function calculateOverall() {
+        let sum = 0, count = 0;
+        document.querySelectorAll(".rounded-val").forEach(el => {
+            const val = parseInt(el.textContent, 10);
+            if (!isNaN(val)) { sum += val; count++; }
+        });
+        overallAverageEl.textContent = count === 0 ? "—" : (sum / count).toFixed(2);
+    }
+
+    function addCard(name = "", gradesValue = "") {
+        const card = document.createElement("div");
+        card.className = "subject-card";
+
+        card.innerHTML = `
+            <input type="text" class="subject-title" placeholder="Название предмета">
+            <div class="grades-input-wrapper">
+                <div class="grades-backdrop"></div>
+                <input type="text" class="grades-input" inputmode="decimal" placeholder="Например: 8 9 10">
+            </div>
+            <div class="stats-row">
+                <div class="stat-box">
+                    <span class="stat-label">Средний балл</span>
+                    <span class="average-val">—</span>
+                </div>
+                <div class="stat-box" style="align-items: center;">
+                    <span class="stat-label">Четвертная</span>
+                    <span class="rounded-val">—</span>
+                </div>
+            </div>
+            <div class="needed-val">—</div>
+        `;
+
+        const titleInput = card.querySelector(".subject-title");
+        const gradesInput = card.querySelector(".grades-input");
+        const backdrop = card.querySelector(".grades-backdrop");
+        const avgEl = card.querySelector(".average-val");
+        const roundedEl = card.querySelector(".rounded-val");
+        const neededEl = card.querySelector(".needed-val");
+
+        titleInput.value = name;
+        gradesInput.value = gradesValue;
+
+        const updateCard = () => {
+            const rawText = gradesInput.value;
+            let hasInvalid = false;
+
+            backdrop.innerHTML = escapeHtml(rawText).replace(/\d+/g, m => {
+                if (Number(m) > 10) {
+                    hasInvalid = true;
+                    return `<span class="invalid-grade">${m}</span>`;
+                }
+                return m;
+            });
+            backdrop.scrollLeft = gradesInput.scrollLeft;
+            gradesInput.classList.toggle("has-error", hasInvalid);
+
+            const matches = rawText.match(/\d+/g);
+            if (!matches || matches.length === 0) {
+                avgEl.textContent = "—";
+                roundedEl.textContent = "—";
+                roundedEl.classList.remove("few-grades");
+                neededEl.textContent = "—";
+                neededEl.className = "needed-val";
+                calculateOverall();
+                saveData();
+                return;
+            }
+
+            if (hasInvalid) {
+                avgEl.textContent = "—";
+                roundedEl.textContent = "—";
+                roundedEl.classList.remove("few-grades");
+                neededEl.textContent = "Ошибка: есть оценка > 10";
+                neededEl.className = "needed-val error-text";
+                calculateOverall();
+                saveData();
+                return;
+            }
+
+            const grades = matches.map(Number);
+            const sum = grades.reduce((a, b) => a + b, 0);
+            const count = grades.length;
+            const avg = sum / count;
+            const rounded = Math.round(avg);
+
+            avgEl.textContent = avg.toFixed(2);
+            roundedEl.textContent = rounded;
+            roundedEl.classList.toggle("few-grades", count < 3);
+
+            neededEl.className = "needed-val";
+            if (rounded >= 10) {
+                neededEl.textContent = "Максимум!";
+            } else {
+                const next = rounded + 1;
+                const threshold = next - 0.5;
+                const parts = [];
+                [8, 9, 10].forEach(g => {
+                    const n = gradesNeeded(sum, count, threshold, g);
+                    if (n !== null) parts.push(`${n}×«${g}»`);
+                });
+                neededEl.textContent = `До ${next}: ${parts.join(" или ")}`;
+            }
+
+            calculateOverall();
+            saveData();
+        };
+
+        titleInput.addEventListener("input", saveData);
+        gradesInput.addEventListener("input", updateCard);
+        gradesInput.addEventListener("scroll", () => backdrop.scrollLeft = gradesInput.scrollLeft);
+
+        cardList.appendChild(card);
+        updateCard();
+    }
+
+    function clearAllGrades() {
+        if (!confirm("Очистить все введённые оценки?")) return;
+        document.querySelectorAll(".grades-input").forEach(inp => {
+            inp.value = "";
+            inp.dispatchEvent(new Event("input"));
+        });
+    }
+
+    function init() {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+            try {
+                const items = JSON.parse(saved);
+                if (Array.isArray(items) && items.length > 0) {
+                    items.forEach(item => addCard(item.name, item.grades));
+                    return;
+                }
+            } catch (e) {}
+        }
+        defaultSubjects.forEach(sub => addCard(sub, ""));
+    }
+
+    init();
+</script>
+</body>
+</html>
