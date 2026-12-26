@@ -1,4 +1,4 @@
-const CACHE_NAME = "ocenki-pwa-v2.5"; // Меняйте номер версии при каждом обновлении
+const CACHE_NAME = "ocenki-pwa-v3.0b"; // Меняйте номер версии при каждом обновлении
 const ASSETS = [
   "./",
   "./index.html",
