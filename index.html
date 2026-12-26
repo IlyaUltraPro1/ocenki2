@@ -590,65 +590,59 @@
         qInputs.forEach((inp, i) => inp.value = qValues[i] || "");
 
         const updateYearCard = () => {
-            let hasInvalid = false;
-            const validGrades = [];
+            // Подбор красивых примеров оценок (от самых ровных к варианту с 10)
+function buildYearExamples(neededSum, remainingCount) {
+    if (remainingCount === 1) {
+        return `${neededSum}`;
+    }
 
-            qInputs.forEach(inp => {
-                const raw = inp.value.trim();
-                if (raw === "") {
-                    inp.classList.remove("has-error");
-                    return;
-                }
-                const num = Number(raw);
-                if (!Number.isInteger(num) || num < 1 || num > 10) {
-                    hasInvalid = true;
-                    inp.classList.add("has-error");
-                } else {
-                    inp.classList.remove("has-error");
-                    validGrades.push(num);
-                }
-            });
+    // 1. Самый ровный вариант (например, 9 и 9, или 8, 8 и 7)
+    const base = Math.floor(neededSum / remainingCount);
+    const rem = neededSum % remainingCount;
+    const evenArr = Array.from({ length: remainingCount }, (_, i) =>
+        i < rem ? base + 1 : base
+    );
+    const examples = [evenArr.join(" и ")];
 
-            if (hasInvalid) {
-                avgEl.textContent = "—";
-                roundedEl.textContent = "—";
-                idealEl.textContent = "Ошибка: вводите целые от 1 до 10";
-                idealEl.className = "needed-val year-ideal error-text";
-                calculateYearTotals();
-                saveYearData();
-                return;
-            }
+    // 2. Вариант с максимумом (10) для наглядности, если есть что перераспределять
+    if (remainingCount >= 2 && Math.max(...evenArr) < 10) {
+        let left = neededSum;
+        const maxFirst = [];
+        for (let i = 0; i < remainingCount; i++) {
+            const slotsLeft = remainingCount - i - 1;
+            const take = Math.min(10, Math.max(1, left - slotsLeft));
+            maxFirst.push(take);
+            left -= take;
+        }
+        const altStr = maxFirst.join(" и ");
+        if (!examples.includes(altStr)) {
+            examples.push(altStr);
+        }
+    }
 
-            if (validGrades.length === 0) {
-                avgEl.textContent = "—";
-                roundedEl.textContent = "—";
-                idealEl.textContent = "—";
-                idealEl.className = "needed-val year-ideal";
-                calculateYearTotals();
-                saveYearData();
-                return;
-            }
+    return examples.join(" или ");
+}
 
-            const sum = validGrades.reduce((a, b) => a + b, 0);
-            const count = validGrades.length;
-            const avg = sum / count;
-            const rounded = Math.round(avg);
+// Расчёт строки для конкретной целевой годовой оценки
+function formatYearTarget(targetGrade, currentSum, remainingCount) {
+    // Чтобы округлилось до targetGrade (Math.round), нужно среднее >= targetGrade - 0.5
+    const thresholdSum = Math.ceil((targetGrade - 0.5) * 4 - 1e-9);
+    let neededSum = thresholdSum - currentSum;
 
-            avgEl.textContent = avg.toFixed(2);
-            roundedEl.textContent = rounded;
-            idealEl.className = "needed-val year-ideal";
+    // Если уже хватает даже при единицах за оставшиеся четверти
+    if (neededSum <= remainingCount) {
+        return `на ${targetGrade}: уже хватает (даже по 1)`;
+    }
 
-            const remaining = 4 - count;
-            if (remaining === 0) {
-                idealEl.textContent = `Итоговая годовая: ${rounded} (${avg.toFixed(2)})`;
-            } else {
-                const avgWith9 = (sum + remaining * 9) / 4;
-                const avgWith10 = (sum + remaining * 10) / 4;
-                idealEl.textContent = `Идеал (${remaining} ост.): все «9» → ${Math.round(avgWith9)} (${avgWith9.toFixed(2)}) | все «10» → ${Math.round(avgWith10)} (${avgWith10.toFixed(2)})`;
-            }
+    // Если недостижимо даже при всех десятках
+    if (neededSum > remainingCount * 10) {
+        return null;
+    }
 
-            calculateYearTotals();
-            saveYearData();
+    const qWord = remainingCount === 1 ? "четв." : "четв.";
+    const examples = buildYearExamples(neededSum, remainingCount);
+    return `на ${targetGrade}: мин. ${neededSum} б. за ${remainingCount} ${qWord} (${examples})`;
+}
         };
 
         titleInput.addEventListener("input", saveYearData);
