@@ -18,9 +18,13 @@
             margin: 0;
             padding: 12px 10px 40px;
         }
+        .app-wrap {
+            max-width: 900px;
+            margin: 0 auto;
+        }
         .app-header {
             text-align: center;
-            margin-bottom: 14px;
+            margin-bottom: 12px;
         }
         .app-header h2 {
             margin: 0 0 6px;
@@ -32,6 +36,40 @@
             font-size: 0.85em;
             color: #7f8c8d;
         }
+
+        /* Переключатель окон (вкладок) */
+        .tabs {
+            display: flex;
+            gap: 8px;
+            background: #e2e8f0;
+            padding: 4px;
+            border-radius: 10px;
+            margin-bottom: 14px;
+        }
+        .tab-btn {
+            flex: 1;
+            border: none;
+            background: transparent;
+            padding: 10px 12px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            color: #475569;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .tab-btn.active {
+            background: #ffffff;
+            color: #2c3e50;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+        }
+        .tab-panel {
+            display: none;
+        }
+        .tab-panel.active {
+            display: block;
+        }
+
         .overall-bar {
             position: sticky;
             top: 8px;
@@ -43,6 +81,8 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
             margin-bottom: 14px;
             box-shadow: 0 4px 12px rgba(0,0,0,0.15);
             font-weight: 600;
@@ -51,6 +91,30 @@
             font-size: 1.3em;
             color: #2ecc71;
         }
+        .q-averages-strip {
+            display: flex;
+            justify-content: space-between;
+            gap: 6px;
+            margin-bottom: 14px;
+        }
+        .q-avg-box {
+            flex: 1;
+            background: #fff;
+            border-radius: 8px;
+            padding: 8px 6px;
+            text-align: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+        .q-avg-box span {
+            display: block;
+            font-size: 0.75em;
+            color: #7f8c8d;
+        }
+        .q-avg-box strong {
+            font-size: 1.1em;
+            color: #2c3e50;
+        }
+
         .card-list {
             display: flex;
             flex-direction: column;
@@ -93,7 +157,8 @@
             border: 1px solid transparent;
             border-radius: 8px;
         }
-        .grades-input-wrapper input[type="text"] {
+        .grades-input-wrapper input[type="text"],
+        .q-input {
             width: 100%;
             position: relative;
             padding: 10px;
@@ -101,19 +166,27 @@
             font-family: inherit;
             border: 1px solid #ccc;
             border-radius: 8px;
+            outline: none;
+        }
+        .grades-input-wrapper input[type="text"] {
             background: transparent;
             color: transparent;
             caret-color: #333;
-            outline: none;
         }
-        .grades-input-wrapper input[type="text"]:focus {
+        .grades-input-wrapper input[type="text"]:focus,
+        .q-input:focus {
             border-color: #3498db;
         }
-        .grades-input-wrapper input[type="text"]::placeholder {
+        .grades-input-wrapper input[type="text"]::placeholder,
+        .q-input::placeholder {
             color: #999;
         }
-        .grades-input-wrapper input[type="text"].has-error {
+        .grades-input-wrapper input[type="text"].has-error,
+        .q-input.has-error {
             border-color: #e74c3c;
+            background: #fdecea;
+            color: #e74c3c;
+            font-weight: bold;
         }
         .invalid-grade {
             color: #e74c3c;
@@ -121,6 +194,32 @@
             border-radius: 3px;
             font-weight: bold;
         }
+
+        /* Сетка 4 четвертей */
+        .quarters-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+        .q-field {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .q-field label {
+            font-size: 0.75em;
+            color: #7f8c8d;
+            text-align: center;
+            font-weight: 600;
+        }
+        .q-input {
+            text-align: center;
+            padding: 8px 4px;
+            font-weight: 600;
+            color: #2c3e50;
+        }
+
         .stats-row {
             display: flex;
             justify-content: space-between;
@@ -181,30 +280,68 @@
             cursor: pointer;
         }
         .btn-add { background-color: #2ecc71; }
+        .btn-shot { background-color: #34495e; }
         .btn-clear { background-color: #e74c3c; }
     </style>
 </head>
 <body>
 
+<div class="app-wrap">
     <div class="app-header">
         <h2>Мои оценки</h2>
-        <p class="hint">Вводите от 1 до 10 через пробел. Фиолетовая — меньше 3 оценок.</p>
+        <p class="hint">Вводите от 1 до 10. Оценки больше 10 подсвечиваются красным.</p>
     </div>
 
-    <div class="overall-bar">
-        <span>Средний балл (по целым):</span>
-        <span class="overall-value" id="overallAverage">—</span>
+    <!-- Переключатель вкладок -->
+    <div class="tabs">
+        <button class="tab-btn active" data-tab="quarter" onclick="switchTab('quarter')">Четверть</button>
+        <button class="tab-btn" data-tab="year" onclick="switchTab('year')">Год (4 четверти)</button>
     </div>
 
-    <div class="card-list" id="cardList"></div>
+    <!-- ОКНО 1: ТЕКУЩАЯ ЧЕТВЕРТЬ -->
+    <div class="tab-panel active" id="panel-quarter">
+        <div class="overall-bar">
+            <span>Средний балл (по целым):</span>
+            <span class="overall-value" id="overallAverage">—</span>
+        </div>
 
-    <div class="actions">
-        <button class="btn btn-add" onclick="addCard()">+ Добавить предмет</button>
-        <button class="btn btn-clear" onclick="clearAllGrades()">Очистить все оценки</button>
+        <div class="card-list" id="cardList"></div>
+
+        <div class="actions">
+            <button class="btn btn-add" onclick="addCard()">+ Добавить предмет</button>
+            <button class="btn btn-shot" onclick="saveQuarterScreenshot()">Сохранить скриншот (четверть)</button>
+            <button class="btn btn-clear" onclick="clearAllGrades()">Очистить оценки за четверть</button>
+        </div>
     </div>
+
+    <!-- ОКНО 2: ГОД (4 ЧЕТВЕРТИ) -->
+    <div class="tab-panel" id="panel-year">
+        <div class="overall-bar">
+            <span>Годовой средний (по целым):</span>
+            <span class="overall-value" id="yearOverallAverage">—</span>
+        </div>
+
+        <div class="q-averages-strip">
+            <div class="q-avg-box"><span>1 четв.</span><strong id="avgQ1">—</strong></div>
+            <div class="q-avg-box"><span>2 четв.</span><strong id="avgQ2">—</strong></div>
+            <div class="q-avg-box"><span>3 четв.</span><strong id="avgQ3">—</strong></div>
+            <div class="q-avg-box"><span>4 четв.</span><strong id="avgQ4">—</strong></div>
+        </div>
+
+        <div class="card-list" id="yearCardList"></div>
+
+        <div class="actions">
+            <button class="btn btn-add" onclick="addYearCard()">+ Добавить предмет</button>
+            <button class="btn btn-shot" onclick="saveYearScreenshot()">Сохранить скриншот (год)</button>
+            <button class="btn btn-clear" onclick="clearAllYearGrades()">Очистить все четверти</button>
+        </div>
+    </div>
+</div>
 
 <script>
-    const STORAGE_KEY = "school_grades_pwa_v1";
+    const STORAGE_KEY_Q = "school_grades_mobile_v1";
+    const STORAGE_KEY_Y = "school_grades_year_v1";
+
     const defaultSubjects = [
         "Белорусский язык", "Белорусская литература", "Русский язык",
         "Русская литература", "Иностранный язык", "Математика",
@@ -212,9 +349,6 @@
         "География", "Биология", "Физика", "Астрономия",
         "Химия", "Физкультура", "ДиМП"
     ];
-
-    const cardList = document.getElementById("cardList");
-    const overallAverageEl = document.getElementById("overallAverage");
 
     function escapeHtml(str) {
         return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -227,20 +361,35 @@
         return Math.ceil((numerator / (gradeValue - threshold)) - 1e-9);
     }
 
-    function saveData() {
-        const data = [];
-        document.querySelectorAll(".subject-card").forEach(card => {
-            data.push({
-                name: card.querySelector(".subject-title").value,
-                grades: card.querySelector(".grades-input").value
-            });
+    function switchTab(tabName) {
+        document.querySelectorAll(".tab-btn").forEach(btn => {
+            btn.classList.toggle("active", btn.dataset.tab === tabName);
         });
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        document.querySelectorAll(".tab-panel").forEach(panel => {
+            panel.classList.toggle("active", panel.id === `panel-${tabName}`);
+        });
+    }
+
+    /* ================= ЛОГИКА ОКНА 1: ЧЕТВЕРТЬ ================= */
+    const cardList = document.getElementById("cardList");
+    const overallAverageEl = document.getElementById("overallAverage");
+
+    function saveData() {
+        try {
+            const data = [];
+            cardList.querySelectorAll(".subject-card").forEach(card => {
+                data.push({
+                    name: card.querySelector(".subject-title").value,
+                    grades: card.querySelector(".grades-input").value
+                });
+            });
+            localStorage.setItem(STORAGE_KEY_Q, JSON.stringify(data));
+        } catch (e) {}
     }
 
     function calculateOverall() {
         let sum = 0, count = 0;
-        document.querySelectorAll(".rounded-val").forEach(el => {
+        cardList.querySelectorAll(".rounded-val").forEach(el => {
             const val = parseInt(el.textContent, 10);
             if (!isNaN(val)) { sum += val; count++; }
         });
@@ -354,25 +503,374 @@
     }
 
     function clearAllGrades() {
-        if (!confirm("Очистить все введённые оценки?")) return;
-        document.querySelectorAll(".grades-input").forEach(inp => {
+        if (!confirm("Очистить все оценки за четверть?")) return;
+        cardList.querySelectorAll(".grades-input").forEach(inp => {
             inp.value = "";
             inp.dispatchEvent(new Event("input"));
         });
     }
 
-    function init() {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) {
-            try {
-                const items = JSON.parse(saved);
-                if (Array.isArray(items) && items.length > 0) {
-                    items.forEach(item => addCard(item.name, item.grades));
+    /* ================= ЛОГИКА ОКНА 2: ГОД (4 ЧЕТВЕРТИ) ================= */
+    const yearCardList = document.getElementById("yearCardList");
+    const yearOverallAverageEl = document.getElementById("yearOverallAverage");
+
+    function saveYearData() {
+        try {
+            const data = [];
+            yearCardList.querySelectorAll(".subject-card").forEach(card => {
+                const qs = Array.from(card.querySelectorAll(".q-input")).map(i => i.value);
+                data.push({
+                    name: card.querySelector(".subject-title").value,
+                    q: qs
+                });
+            });
+            localStorage.setItem(STORAGE_KEY_Y, JSON.stringify(data));
+        } catch (e) {}
+    }
+
+    function calculateYearTotals() {
+        const qSums = [0, 0, 0, 0];
+        const qCounts = [0, 0, 0, 0];
+        let yearSum = 0, yearCount = 0;
+
+        yearCardList.querySelectorAll(".subject-card").forEach(card => {
+            card.querySelectorAll(".q-input").forEach((inp, idx) => {
+                const val = parseInt(inp.value.trim(), 10);
+                if (!isNaN(val) && val >= 1 && val <= 10) {
+                    qSums[idx] += val;
+                    qCounts[idx]++;
+                }
+            });
+            const roundedVal = parseInt(card.querySelector(".year-rounded").textContent, 10);
+            if (!isNaN(roundedVal)) {
+                yearSum += roundedVal;
+                yearCount++;
+            }
+        });
+
+        for (let i = 0; i < 4; i++) {
+            const el = document.getElementById(`avgQ${i + 1}`);
+            el.textContent = qCounts[i] === 0 ? "—" : (qSums[i] / qCounts[i]).toFixed(2);
+        }
+        yearOverallAverageEl.textContent = yearCount === 0 ? "—" : (yearSum / yearCount).toFixed(2);
+    }
+
+    function addYearCard(name = "", qValues = ["", "", "", ""]) {
+        const card = document.createElement("div");
+        card.className = "subject-card";
+
+        card.innerHTML = `
+            <input type="text" class="subject-title" placeholder="Название предмета">
+            <div class="quarters-grid">
+                <div class="q-field"><label>1 четв.</label><input type="text" class="q-input" inputmode="numeric" maxlength="2" placeholder="—"></div>
+                <div class="q-field"><label>2 четв.</label><input type="text" class="q-input" inputmode="numeric" maxlength="2" placeholder="—"></div>
+                <div class="q-field"><label>3 четв.</label><input type="text" class="q-input" inputmode="numeric" maxlength="2" placeholder="—"></div>
+                <div class="q-field"><label>4 четв.</label><input type="text" class="q-input" inputmode="numeric" maxlength="2" placeholder="—"></div>
+            </div>
+            <div class="stats-row">
+                <div class="stat-box">
+                    <span class="stat-label">Текущая средняя</span>
+                    <span class="average-val year-avg">—</span>
+                </div>
+                <div class="stat-box" style="align-items: center;">
+                    <span class="stat-label">Годовая</span>
+                    <span class="rounded-val year-rounded">—</span>
+                </div>
+            </div>
+            <div class="needed-val year-ideal">—</div>
+        `;
+
+        const titleInput = card.querySelector(".subject-title");
+        const qInputs = Array.from(card.querySelectorAll(".q-input"));
+        const avgEl = card.querySelector(".year-avg");
+        const roundedEl = card.querySelector(".year-rounded");
+        const idealEl = card.querySelector(".year-ideal");
+
+        titleInput.value = name;
+        qInputs.forEach((inp, i) => inp.value = qValues[i] || "");
+
+        const updateYearCard = () => {
+            let hasInvalid = false;
+            const validGrades = [];
+
+            qInputs.forEach(inp => {
+                const raw = inp.value.trim();
+                if (raw === "") {
+                    inp.classList.remove("has-error");
                     return;
                 }
-            } catch (e) {}
+                const num = Number(raw);
+                if (!Number.isInteger(num) || num < 1 || num > 10) {
+                    hasInvalid = true;
+                    inp.classList.add("has-error");
+                } else {
+                    inp.classList.remove("has-error");
+                    validGrades.push(num);
+                }
+            });
+
+            if (hasInvalid) {
+                avgEl.textContent = "—";
+                roundedEl.textContent = "—";
+                idealEl.textContent = "Ошибка: вводите целые от 1 до 10";
+                idealEl.className = "needed-val year-ideal error-text";
+                calculateYearTotals();
+                saveYearData();
+                return;
+            }
+
+            if (validGrades.length === 0) {
+                avgEl.textContent = "—";
+                roundedEl.textContent = "—";
+                idealEl.textContent = "—";
+                idealEl.className = "needed-val year-ideal";
+                calculateYearTotals();
+                saveYearData();
+                return;
+            }
+
+            const sum = validGrades.reduce((a, b) => a + b, 0);
+            const count = validGrades.length;
+            const avg = sum / count;
+            const rounded = Math.round(avg);
+
+            avgEl.textContent = avg.toFixed(2);
+            roundedEl.textContent = rounded;
+            idealEl.className = "needed-val year-ideal";
+
+            const remaining = 4 - count;
+            if (remaining === 0) {
+                idealEl.textContent = `Итоговая годовая: ${rounded} (${avg.toFixed(2)})`;
+            } else {
+                const avgWith9 = (sum + remaining * 9) / 4;
+                const avgWith10 = (sum + remaining * 10) / 4;
+                idealEl.textContent = `Идеал (${remaining} ост.): все «9» → ${Math.round(avgWith9)} (${avgWith9.toFixed(2)}) | все «10» → ${Math.round(avgWith10)} (${avgWith10.toFixed(2)})`;
+            }
+
+            calculateYearTotals();
+            saveYearData();
+        };
+
+        titleInput.addEventListener("input", saveYearData);
+        qInputs.forEach(inp => inp.addEventListener("input", updateYearCard));
+
+        yearCardList.appendChild(card);
+        updateYearCard();
+    }
+
+    function clearAllYearGrades() {
+        if (!confirm("Очистить все оценки по 4 четвертям?")) return;
+        yearCardList.querySelectorAll(".q-input").forEach(inp => {
+            inp.value = "";
+            inp.dispatchEvent(new Event("input"));
+        });
+    }
+
+    /* ================= СКРИНШОТ: ЧЕТВЕРТЬ ================= */
+    function saveQuarterScreenshot() {
+        const cards = Array.from(cardList.querySelectorAll(".subject-card"));
+        const rows = cards.map(card => ({
+            name: card.querySelector(".subject-title").value || "Без названия",
+            grades: card.querySelector(".grades-input").value || "—",
+            avg: card.querySelector(".average-val").textContent,
+            rounded: card.querySelector(".rounded-val").textContent,
+            few: card.querySelector(".rounded-val").classList.contains("few-grades"),
+            needed: card.querySelector(".needed-val").textContent,
+            isErr: card.querySelector(".needed-val").classList.contains("error-text")
+        }));
+
+        const scale = 2, pad = 24, rowH = 38, headerH = 44, titleH = 46, footerH = 46;
+        const colW = [220, 220, 100, 105, 255];
+        const tableW = colW.reduce((a, b) => a + b, 0);
+        const totalW = tableW + pad * 2;
+        const totalH = pad * 2 + titleH + headerH + rows.length * rowH + footerH;
+
+        const canvas = document.createElement("canvas");
+        canvas.width = totalW * scale;
+        canvas.height = totalH * scale;
+        const ctx = canvas.getContext("2d");
+        ctx.scale(scale, scale);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, totalW, totalH);
+        ctx.fillStyle = "#2c3e50";
+        ctx.font = "bold 20px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("Оценки за четверть", totalW / 2, pad + 26);
+
+        let y = pad + titleH;
+        const headers = ["Предмет", "Оценки", "Средний", "Четвертная", "До следующей (8/9/10)"];
+        ctx.fillStyle = "#3498db";
+        ctx.fillRect(pad, y, tableW, headerH);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 13px sans-serif";
+
+        let x = pad;
+        headers.forEach((h, i) => {
+            ctx.textAlign = i >= 2 ? "center" : "left";
+            ctx.fillText(h, i >= 2 ? x + colW[i] / 2 : x + 10, y + 27);
+            x += colW[i];
+        });
+        y += headerH;
+
+        rows.forEach((r, idx) => {
+            ctx.fillStyle = idx % 2 === 0 ? "#ffffff" : "#f9fbfc";
+            ctx.fillRect(pad, y, tableW, rowH);
+            ctx.strokeStyle = "#e0e0e0";
+            ctx.beginPath(); ctx.moveTo(pad, y + rowH); ctx.lineTo(pad + tableW, y + rowH); ctx.stroke();
+
+            let cx = pad;
+            ctx.fillStyle = "#2c3e50"; ctx.font = "13px sans-serif"; ctx.textAlign = "left";
+            ctx.fillText(r.name.slice(0, 26), cx + 10, y + 24); cx += colW[0];
+            ctx.fillStyle = "#333"; ctx.fillText(r.grades.slice(0, 26), cx + 10, y + 24); cx += colW[1];
+            ctx.fillStyle = "#555"; ctx.textAlign = "center"; ctx.fillText(r.avg, cx + colW[2] / 2, y + 24); cx += colW[2];
+
+            if (r.few) {
+                ctx.fillStyle = "#f3e8ff"; ctx.fillRect(cx + 18, y + 6, colW[3] - 36, rowH - 12);
+                ctx.fillStyle = "#7e22ce";
+            } else {
+                ctx.fillStyle = "#2c3e50";
+            }
+            ctx.font = "bold 15px sans-serif"; ctx.fillText(r.rounded, cx + colW[3] / 2, y + 24); cx += colW[3];
+
+            ctx.fillStyle = r.isErr ? "#e74c3c" : "#2980b9";
+            ctx.font = "12px sans-serif"; ctx.fillText(r.needed, cx + colW[4] / 2, y + 24);
+            y += rowH;
+        });
+
+        ctx.fillStyle = "#ecf0f1"; ctx.fillRect(pad, y, tableW, footerH);
+        ctx.fillStyle = "#2c3e50"; ctx.font = "bold 15px sans-serif"; ctx.textAlign = "right";
+        ctx.fillText("Общий средний балл (по целым):", pad + colW[0] + colW[1] + colW[2] - 12, y + 29);
+        ctx.textAlign = "center";
+        ctx.fillText(overallAverageEl.textContent, pad + colW[0] + colW[1] + colW[2] + colW[3] / 2, y + 29);
+
+        const link = document.createElement("a");
+        link.download = "ocenki-chetvert.png";
+        link.href = canvas.toDataURL("image/png");
+        link.click();
+    }
+
+    /* ================= СКРИНШОТ: ГОД (4 ЧЕТВЕРТИ) ================= */
+    function saveYearScreenshot() {
+        const cards = Array.from(yearCardList.querySelectorAll(".subject-card"));
+        const rows = cards.map(card => ({
+            name: card.querySelector(".subject-title").value || "Без названия",
+            q: Array.from(card.querySelectorAll(".q-input")).map(i => i.value.trim() || "—"),
+            rounded: card.querySelector(".year-rounded").textContent,
+            ideal: card.querySelector(".year-ideal").textContent
+        }));
+
+        const scale = 2, pad = 24, rowH = 38, headerH = 44, titleH = 46, footerH = 46;
+        const colW = [210, 62, 62, 62, 62, 85, 360];
+        const tableW = colW.reduce((a, b) => a + b, 0);
+        const totalW = tableW + pad * 2;
+        const totalH = pad * 2 + titleH + headerH + rows.length * rowH + footerH;
+
+        const canvas = document.createElement("canvas");
+        canvas.width = totalW * scale;
+        canvas.height = totalH * scale;
+        const ctx = canvas.getContext("2d");
+        ctx.scale(scale, scale);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, totalW, totalH);
+        ctx.fillStyle = "#2c3e50";
+        ctx.font = "bold 20px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("Оценки за год (4 четверти)", totalW / 2, pad + 26);
+
+        let y = pad + titleH;
+        const headers = ["Предмет", "1 ч.", "2 ч.", "3 ч.", "4 ч.", "Годовая", "Идеал при 9 / 10"];
+        ctx.fillStyle = "#3498db";
+        ctx.fillRect(pad, y, tableW, headerH);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 13px sans-serif";
+
+        let x = pad;
+        headers.forEach((h, i) => {
+            ctx.textAlign = i === 0 ? "left" : "center";
+            ctx.fillText(h, i === 0 ? x + 10 : x + colW[i] / 2, y + 27);
+            x += colW[i];
+        });
+        y += headerH;
+
+        rows.forEach((r, idx) => {
+            ctx.fillStyle = idx % 2 === 0 ? "#ffffff" : "#f9fbfc";
+            ctx.fillRect(pad, y, tableW, rowH);
+            ctx.strokeStyle = "#e0e0e0";
+            ctx.beginPath(); ctx.moveTo(pad, y + rowH); ctx.lineTo(pad + tableW, y + rowH); ctx.stroke();
+
+            let cx = pad;
+            ctx.fillStyle = "#2c3e50"; ctx.font = "13px sans-serif"; ctx.textAlign = "left";
+            ctx.fillText(r.name.slice(0, 26), cx + 10, y + 24); cx += colW[0];
+
+            ctx.textAlign = "center";
+            r.q.forEach((val, qi) => {
+                ctx.fillStyle = "#333";
+                ctx.fillText(val, cx + colW[1 + qi] / 2, y + 24);
+                cx += colW[1 + qi];
+            });
+
+            ctx.fillStyle = "#2c3e50"; ctx.font = "bold 15px sans-serif";
+            ctx.fillText(r.rounded, cx + colW[5] / 2, y + 24); cx += colW[5];
+
+            ctx.fillStyle = "#2980b9"; ctx.font = "11px sans-serif";
+            ctx.fillText(r.ideal, cx + colW[6] / 2, y + 24);
+            y += rowH;
+        });
+
+        ctx.fillStyle = "#ecf0f1"; ctx.fillRect(pad, y, tableW, footerH);
+        ctx.fillStyle = "#2c3e50"; ctx.font = "bold 13px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("Средний балл:", pad + 10, y + 28);
+
+        let fx = pad + colW[0];
+        ctx.textAlign = "center";
+        for (let i = 0; i < 4; i++) {
+            ctx.fillText(document.getElementById(`avgQ${i + 1}`).textContent, fx + colW[1 + i] / 2, y + 28);
+            fx += colW[1 + i];
         }
-        defaultSubjects.forEach(sub => addCard(sub, ""));
+        ctx.font = "bold 15px sans-serif";
+        ctx.fillText(yearOverallAverageEl.textContent, fx + colW[5] / 2, y + 28);
+
+        const link = document.createElement("a");
+        link.download = "ocenki-god.png";
+        link.href = canvas.toDataURL("image/png");
+        link.click();
+    }
+
+    function init() {
+        try {
+            const savedQ = localStorage.getItem(STORAGE_KEY_Q);
+            if (savedQ) {
+                const items = JSON.parse(savedQ);
+                if (Array.isArray(items) && items.length > 0) {
+                    items.forEach(item => addCard(item.name, item.grades));
+                } else {
+                    defaultSubjects.forEach(sub => addCard(sub, ""));
+                }
+            } else {
+                defaultSubjects.forEach(sub => addCard(sub, ""));
+            }
+        } catch (e) {
+            defaultSubjects.forEach(sub => addCard(sub, ""));
+        }
+
+        try {
+            const savedY = localStorage.getItem(STORAGE_KEY_Y);
+            if (savedY) {
+                const items = JSON.parse(savedY);
+                if (Array.isArray(items) && items.length > 0) {
+                    items.forEach(item => addYearCard(item.name, item.q));
+                } else {
+                    defaultSubjects.forEach(sub => addYearCard(sub, ["", "", "", ""]));
+                }
+            } else {
+                defaultSubjects.forEach(sub => addYearCard(sub, ["", "", "", ""]));
+            }
+        } catch (e) {
+            defaultSubjects.forEach(sub => addYearCard(sub, ["", "", "", ""]));
+        }
     }
 
     init();
